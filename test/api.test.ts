@@ -55,7 +55,19 @@ describe('public API validation', () => {
                 }
               >;
             };
-            responses?: Record<string, { description?: string }>;
+            responses?: Record<
+              string,
+              {
+                description?: string;
+                content?: Record<
+                  string,
+                  {
+                    example?: unknown;
+                    examples?: Record<string, { value?: unknown }>;
+                  }
+                >;
+              }
+            >;
           }
         >
       >;
@@ -134,6 +146,26 @@ describe('public API validation', () => {
         logoutOperation?.responses,
       ]),
     ).not.toContain('"password"');
+
+    for (const [path, methods] of Object.entries(paths ?? {})) {
+      for (const [method, operation] of Object.entries(methods)) {
+        for (const [status, response] of Object.entries(
+          operation.responses ?? {},
+        )) {
+          const jsonContent = response.content?.['application/json'];
+          const hasExample =
+            jsonContent?.example !== undefined ||
+            Object.values(jsonContent?.examples ?? {}).some(
+              (example) => example.value !== undefined,
+            );
+
+          expect(
+            hasExample,
+            `${method.toUpperCase()} ${path} response ${status} should have a JSON body example`,
+          ).toBe(true);
+        }
+      }
+    }
   });
 
   test('returns the API status from the root endpoint', async () => {
