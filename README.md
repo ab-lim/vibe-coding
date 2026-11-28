@@ -96,8 +96,15 @@ digunakan.
 
 Swagger UI tersedia di `http://localhost:3000/swagger` dan dokumen OpenAPI JSON
 tersedia di `http://localhost:3000/swagger/json` setelah aplikasi dijalankan.
-Gunakan tombol **Authorize** pada Swagger UI untuk endpoint yang memerlukan
-Bearer token.
+Untuk mencoba API protected dari Swagger UI:
+
+1. Buat akun melalui `POST /api/users`.
+2. Login melalui `POST /api/users/login` dan salin token UUID pada `data`.
+3. Klik **Authorize** di Swagger UI dan masukkan token tersebut.
+4. Jalankan `GET /api/users/current` atau `DELETE /api/users/logout`.
+
+Jangan menyertakan awalan `Bearer ` pada field Authorize; Swagger UI
+menambahkannya sesuai konfigurasi HTTP Bearer.
 
 | Method | Path | Keterangan | Auth |
 | --- | --- | --- | --- |
@@ -116,7 +123,7 @@ Request:
 ```json
 {
   "name": "aab",
-  "email": "aab@localhost",
+  "email": "aab@example.com",
   "password": "ajarkan"
 }
 ```
@@ -146,7 +153,7 @@ Request:
 
 ```json
 {
-  "email": "aab@localhost",
+  "email": "aab@example.com",
   "password": "ajarkan"
 }
 ```
@@ -182,7 +189,7 @@ Response sukses berisi profil tanpa password atau token:
   "data": {
     "id": 1,
     "name": "aab",
-    "email": "aab@localhost",
+    "email": "aab@example.com",
     "created_at": "timestamp"
   }
 }

@@ -35,20 +35,105 @@ describe('public API validation', () => {
     const specificationResponse = await request('/swagger/json');
     const specification = (await specificationResponse.json()) as {
       openapi?: string;
-      paths?: Record<string, unknown>;
+      info?: { title?: string; version?: string; description?: string };
+      paths?: Record<
+        string,
+        Record<
+          string,
+          {
+            security?: Array<Record<string, string[]>>;
+            requestBody?: {
+              content?: Record<
+                string,
+                {
+                  schema?: {
+                    properties?: Record<
+                      string,
+                      { maxLength?: number; writeOnly?: boolean; format?: string }
+                    >;
+                  };
+                }
+              >;
+            };
+            responses?: Record<string, { description?: string }>;
+          }
+        >
+      >;
       components?: { securitySchemes?: Record<string, unknown> };
     };
+    const paths = specification.paths;
 
     expect(uiResponse.status).toBe(200);
     expect(specificationResponse.status).toBe(200);
     expect(specification.openapi).toBe('3.0.3');
-    expect(specification.paths).toHaveProperty('/api/users');
-    expect(specification.paths).toHaveProperty('/api/users/login');
-    expect(specification.paths).toHaveProperty('/api/users/current');
-    expect(specification.paths).toHaveProperty('/api/users/logout');
+    expect(specification.info).toEqual({
+      title: 'Vibe Coding API',
+      version: '1.0.0',
+      description:
+        'API untuk registrasi user, autentikasi berbasis session, dan pengelolaan user.',
+    });
+    expect(paths).toHaveProperty('/');
+    expect(paths?.['/']).toHaveProperty('get');
+    expect(paths?.['/']?.get?.responses).toHaveProperty('200');
+    expect(paths).toHaveProperty('/health');
+    expect(paths?.['/health']).toHaveProperty('get');
+    expect(paths?.['/health']?.get?.responses).toHaveProperty('200');
+    expect(paths).toHaveProperty('/api/users');
+    expect(paths?.['/api/users']).toHaveProperty('get');
+    expect(paths?.['/api/users']).toHaveProperty('post');
+    expect(paths?.['/api/users']?.get?.responses).toHaveProperty('200');
+    expect(paths).toHaveProperty('/api/users/login');
+    expect(paths?.['/api/users/login']).toHaveProperty('post');
+    expect(paths).toHaveProperty('/api/users/current');
+    expect(paths?.['/api/users/current']).toHaveProperty('get');
+    expect(paths).toHaveProperty('/api/users/logout');
+    expect(paths?.['/api/users/logout']).toHaveProperty('delete');
     expect(specification.components?.securitySchemes).toHaveProperty(
       'bearerAuth',
     );
+
+    const registerOperation = paths?.['/api/users']?.post;
+    const registerSchema =
+      registerOperation?.requestBody?.content?.['application/json']?.schema;
+    expect(registerSchema?.properties?.name?.maxLength).toBe(255);
+    expect(registerSchema?.properties?.email?.maxLength).toBe(255);
+    expect(registerSchema?.properties?.password?.maxLength).toBe(255);
+    expect(registerSchema?.properties?.password?.writeOnly).toBe(true);
+    expect(registerOperation?.responses).toHaveProperty('201');
+    expect(registerOperation?.responses).toHaveProperty('409');
+    expect(registerOperation?.responses).toHaveProperty('422');
+
+    const loginOperation = paths?.['/api/users/login']?.post;
+    expect(loginOperation?.responses).toHaveProperty('200');
+    expect(loginOperation?.responses).toHaveProperty('401');
+    expect(loginOperation?.responses).toHaveProperty('422');
+    expect(JSON.stringify(loginOperation?.responses)).toContain(
+      '"format":"uuid"',
+    );
+
+    const currentOperation = paths?.['/api/users/current']?.get;
+    expect(currentOperation?.security).toEqual([{ bearerAuth: [] }]);
+    expect(currentOperation?.responses).toHaveProperty('200');
+    expect(currentOperation?.responses).toHaveProperty('401');
+    expect(JSON.stringify(currentOperation?.responses)).not.toContain(
+      '"password"',
+    );
+
+    const logoutOperation = paths?.['/api/users/logout']?.delete;
+    expect(logoutOperation?.security).toEqual([{ bearerAuth: [] }]);
+    expect(logoutOperation?.responses).toHaveProperty('200');
+    expect(logoutOperation?.responses).toHaveProperty('401');
+    expect(paths?.['/api/users']?.get?.security).toBeUndefined();
+    expect(loginOperation?.security).toBeUndefined();
+    expect(
+      JSON.stringify([
+        paths?.['/api/users']?.get?.responses,
+        registerOperation?.responses,
+        loginOperation?.responses,
+        currentOperation?.responses,
+        logoutOperation?.responses,
+      ]),
+    ).not.toContain('"password"');
   });
 
   test('returns the API status from the root endpoint', async () => {
