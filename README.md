@@ -1,107 +1,117 @@
 # Vibe Coding API
 
-Backend API sederhana untuk registrasi, autentikasi, session, dan pengelolaan
-user. Project ini dibangun agar mudah dikembangkan dengan Bun, ElysiaJS,
-Drizzle ORM, dan MySQL.
+Backend API untuk registrasi user, login berbasis session, dan pengelolaan
+profil user. Aplikasi menggunakan Bun dan ElysiaJS, dengan MySQL sebagai
+database dan Drizzle ORM untuk schema, query, serta migration.
+
+## Fitur
+
+- Registrasi user dengan password yang di-hash menggunakan bcrypt.
+- Login dengan pembuatan session token UUID.
+- Melihat profil user berdasarkan Bearer token.
+- Logout dengan menghapus session aktif.
+- Swagger UI dan OpenAPI JSON untuk eksplorasi API.
 
 ## Teknologi dan Library
 
-- **Bun**: runtime JavaScript/TypeScript dan test runner.
-- **TypeScript**: bahasa utama project.
-- **ElysiaJS**: framework HTTP API.
-- **Drizzle ORM**: definisi schema, query database, dan migration.
-- **MySQL**: database relasional.
-- **mysql2**: driver koneksi MySQL.
-- **bcryptjs**: hashing dan verifikasi password.
-- **dotenv**: membaca konfigurasi dari file environment.
-- **drizzle-kit**: pembuatan dan eksekusi migration.
-- **@elysiajs/swagger**: OpenAPI specification dan Swagger UI.
+| Teknologi / library | Kegunaan |
+| --- | --- |
+| Bun | Runtime JavaScript/TypeScript, package manager, dan test runner |
+| TypeScript | Bahasa implementasi aplikasi |
+| ElysiaJS | Framework HTTP API dan validasi request |
+| `@elysiajs/swagger` | Swagger UI dan pembuatan OpenAPI specification |
+| Drizzle ORM | Schema database dan akses data bertipe |
+| Drizzle Kit | Generate dan menjalankan migration |
+| MySQL | Database relasional |
+| `mysql2` | Driver koneksi MySQL untuk Drizzle |
+| `bcryptjs` | Hash dan verifikasi password |
+| `dotenv` | Memuat konfigurasi dari file `.env` |
 
-## Arsitektur Project
+## Struktur dan Arsitektur Project
 
 ```text
 .
-├── index.ts                 # Entry point dan startup server
-├── drizzle.config.ts        # Konfigurasi Drizzle Kit
-├── package.json             # Script dan dependency project
-├── bun.lock                 # Lockfile Bun
-├── .env.example             # Contoh konfigurasi environment
-├── drizzle/                 # Migration dan metadata schema
+├── index.ts                    # Entry point; menjalankan server Elysia
+├── package.json                # Scripts dan dependency
+├── bun.lock                    # Lockfile Bun
+├── tsconfig.json               # Konfigurasi TypeScript
+├── drizzle.config.ts           # Konfigurasi Drizzle Kit
+├── .env.example                # Contoh konfigurasi environment
+├── drizzle/                    # SQL migration dan snapshot schema
 ├── src/
-│   ├── app.ts               # Inisialisasi Elysia dan endpoint umum
+│   ├── app.ts                  # Registrasi plugin dan endpoint aplikasi
 │   ├── config/
-│   │   └── env.ts           # Pembacaan konfigurasi environment
+│   │   └── env.ts              # Membaca konfigurasi environment
 │   ├── db/
-│   │   ├── index.ts         # Koneksi MySQL dan instance Drizzle
-│   │   └── schema.ts        # Definisi tabel database
+│   │   ├── index.ts            # Pool MySQL dan instance Drizzle
+│   │   └── schema.ts           # Definisi tabel dan relasi
 │   ├── routes/
-│   │   └── users-route.ts   # Routing dan validasi request user
+│   │   └── users-route.ts      # Route, validasi input, dan HTTP response
 │   └── services/
-│       └── users-service.ts # Logic bisnis user dan session
+│       └── users-service.ts    # Logic bisnis user dan session
 └── test/
-    └── api.test.ts          # Unit dan integration test API
+    └── api.test.ts             # Test API dengan Bun test
 ```
 
-### Konvensi Struktur dan Penamaan
+### Konvensi
 
-- Route disimpan di `src/routes` dengan format `<resource>-route.ts`.
-- Logic bisnis disimpan di `src/services` dengan format `<resource>-service.ts`.
-- Schema dan akses database dipisahkan di `src/db`.
-- Route bertanggung jawab atas path, validasi request, dan status response.
-- Service bertanggung jawab atas query database, hashing password, dan logic bisnis.
-- Test disimpan di folder `test` dan dijalankan menggunakan Bun test.
+- Route diletakkan di `src/routes` dan menggunakan pola nama
+  `<resource>-route.ts`, misalnya `users-route.ts`.
+- Logic bisnis dan operasi database terkait use case diletakkan di
+  `src/services`, menggunakan pola `<resource>-service.ts`.
+- `src/db/schema.ts` adalah sumber definisi schema Drizzle; perubahan schema
+  database perlu disertai migration.
+- `src/app.ts` menggabungkan plugin dan route. `index.ts` hanya menginisialisasi
+  server dan mendengarkan pada port yang dikonfigurasi.
+- Test disimpan dalam folder `test` dan dijalankan melalui Bun test.
 
 ## Schema Database
 
-### Tabel `users`
+Migration aktif berada di folder `drizzle/`.
 
-| Kolom | Tipe | Keterangan |
+### `users`
+
+| Kolom | Tipe | Aturan |
 | --- | --- | --- |
 | `id` | integer | Primary key, auto increment |
 | `name` | varchar(255) | Wajib diisi |
 | `email` | varchar(255) | Wajib diisi dan unik |
-| `password` | varchar(255) | Wajib diisi, berisi bcrypt hash |
-| `created_at` | timestamp | Default waktu saat record dibuat |
+| `password` | varchar(255) | Wajib diisi; menyimpan bcrypt hash, bukan password asli |
+| `created_at` | timestamp | Default waktu pembuatan record |
 
-### Tabel `sessions`
+### `sessions`
 
-| Kolom | Tipe | Keterangan |
+| Kolom | Tipe | Aturan |
 | --- | --- | --- |
 | `id` | integer | Primary key, auto increment |
-| `token` | varchar(255) | UUID session, wajib diisi dan unik |
-| `user_id` | integer | Foreign key ke `users.id` |
-| `created_at` | timestamp | Default waktu saat session dibuat |
+| `token` | varchar(255) | Wajib diisi dan unik; berisi UUID session |
+| `user_id` | integer | Foreign key ke `users.id`, wajib diisi |
+| `created_at` | timestamp | Default waktu pembuatan session |
 
-Session dihapus ketika user melakukan logout. Penghapusan user juga menghapus
-session terkait melalui foreign key cascade.
+Relasi `sessions.user_id` menggunakan penghapusan cascade: session user ikut
+dihapus saat user terkait dihapus. Logout menghapus session yang tokennya
+digunakan.
 
-## API yang Tersedia
+## API
 
-Dokumentasi interaktif tersedia saat aplikasi berjalan:
+Swagger UI tersedia di `http://localhost:3000/swagger` dan dokumen OpenAPI JSON
+tersedia di `http://localhost:3000/swagger/json` setelah aplikasi dijalankan.
+Gunakan tombol **Authorize** pada Swagger UI untuk endpoint yang memerlukan
+Bearer token.
 
-- Swagger UI: `http://localhost:3000/swagger`
-- OpenAPI JSON: `http://localhost:3000/swagger/json`
+| Method | Path | Keterangan | Auth |
+| --- | --- | --- | --- |
+| `GET` | `/` | Informasi status dasar API | Tidak |
+| `GET` | `/health` | Status aplikasi dan koneksi database | Tidak |
+| `GET` | `/api/users` | Daftar user tanpa password | Tidak |
+| `POST` | `/api/users` | Registrasi user | Tidak |
+| `POST` | `/api/users/login` | Login dan membuat session | Tidak |
+| `GET` | `/api/users/current` | Mengambil profil user dari token | Bearer |
+| `DELETE` | `/api/users/logout` | Menghapus session aktif | Bearer |
 
-Gunakan tombol **Authorize** di Swagger UI untuk memasukkan token dengan
-format `Bearer <token>` sebelum mencoba endpoint current user atau logout.
+### Registrasi — `POST /api/users`
 
-### `GET /`
-
-Mengembalikan informasi dasar bahwa API sedang berjalan.
-
-### `GET /health`
-
-Mengembalikan status aplikasi dan koneksi database.
-
-### `GET /api/users`
-
-Mengembalikan daftar user tanpa password.
-
-### `POST /api/users`
-
-Mendaftarkan user baru.
-
-Request body:
+Request:
 
 ```json
 {
@@ -111,10 +121,10 @@ Request body:
 }
 ```
 
-Password di-hash dengan bcrypt sebelum disimpan. Field `name`, `email`, dan
-`password` memiliki batas maksimum 255 karakter.
+`name`, `email`, dan `password` wajib diisi dan maksimal 255 karakter.
+Password di-hash dengan bcrypt sebelum disimpan.
 
-Response sukses:
+Response sukses (`201`):
 
 ```json
 {
@@ -122,13 +132,17 @@ Response sukses:
 }
 ```
 
-Email yang sudah terdaftar menghasilkan status `409 Conflict`.
+Jika email telah digunakan, API mengembalikan `409`:
 
-### `POST /api/users/login`
+```json
+{
+  "error": "email sudah terdaftar"
+}
+```
 
-Melakukan login dan membuat session baru.
+### Login — `POST /api/users/login`
 
-Request body:
+Request:
 
 ```json
 {
@@ -137,7 +151,7 @@ Request body:
 }
 ```
 
-Response sukses berisi UUID token:
+Response sukses (`200`) berisi UUID token:
 
 ```json
 {
@@ -145,19 +159,23 @@ Response sukses berisi UUID token:
 }
 ```
 
-Kredensial yang salah menghasilkan status `401 Unauthorized`.
+Kredensial tidak valid menghasilkan `401`:
 
-### `GET /api/users/current`
+```json
+{
+  "error": "email atau password salah"
+}
+```
 
-Mengambil data user berdasarkan session token.
+### User saat ini — `GET /api/users/current`
 
-Header:
+Kirim header:
 
 ```text
 Authorization: Bearer <token>
 ```
 
-Response sukses tidak mengandung password atau token:
+Response sukses berisi profil tanpa password atau token:
 
 ```json
 {
@@ -170,17 +188,12 @@ Response sukses tidak mengandung password atau token:
 }
 ```
 
-### `DELETE /api/users/logout`
+Token tidak ada atau tidak valid menghasilkan `401` dengan
+`{ "error": "unauthorized" }`.
 
-Menghapus session aktif berdasarkan token.
+### Logout — `DELETE /api/users/logout`
 
-Header:
-
-```text
-Authorization: Bearer <token>
-```
-
-Response sukses:
+Kirim header `Authorization: Bearer <token>`. Response sukses (`200`):
 
 ```json
 {
@@ -188,24 +201,26 @@ Response sukses:
 }
 ```
 
-Token yang tidak ada, salah format, atau sudah dihapus menghasilkan status
-`401 Unauthorized`.
+Session dengan token tersebut akan dihapus. Token yang tidak ada atau tidak
+valid menghasilkan `401` dengan `{ "error": "unauthorized" }`.
 
 ## Setup Project
 
 ### Prasyarat
 
-- Bun versi terbaru yang kompatibel.
-- MySQL yang sedang berjalan.
-- Database aplikasi, misalnya `app_db`, sudah dibuat.
+- Bun telah terpasang.
+- MySQL telah berjalan dan dapat diakses.
+- Database aplikasi sudah dibuat, misalnya `app_db`.
 
-### Instalasi
+### Install dan konfigurasi
+
+Install dependency:
 
 ```bash
 bun install
 ```
 
-Salin `.env.example` menjadi `.env`, lalu sesuaikan nilainya:
+Salin `.env.example` menjadi `.env`, lalu sesuaikan konfigurasi:
 
 ```env
 PORT=3000
@@ -216,7 +231,7 @@ MYSQL_USER=root
 MYSQL_PASSWORD=
 ```
 
-Jalankan migration:
+Jalankan migration ke database yang dikonfigurasi:
 
 ```bash
 bunx drizzle-kit migrate
@@ -228,7 +243,8 @@ bunx drizzle-kit migrate
 bun run index.ts
 ```
 
-Server berjalan secara default di `http://localhost:3000`.
+Server berjalan di `http://localhost:3000` secara default. Swagger dapat dibuka
+di `http://localhost:3000/swagger`.
 
 ## Menjalankan Test
 
@@ -238,21 +254,21 @@ Jalankan seluruh test:
 bun test
 ```
 
-Atau melalui script package:
+atau gunakan script project:
 
 ```bash
 bun run test
 ```
 
-Test validasi endpoint dapat berjalan tanpa MySQL. Integration test database
-dapat diaktifkan setelah database test dikonfigurasi dan migration dijalankan:
+Test validasi request dan Swagger dapat berjalan tanpa koneksi database.
+Integration test database bersifat opt-in dan memerlukan database test yang
+sudah dimigrasi. Aktifkan dengan PowerShell:
 
-```bash
-$env:RUN_INTEGRATION_TESTS="1"
+```powershell
+$env:RUN_INTEGRATION_TESTS = "1"
 bun test
 ```
 
-Integration test membersihkan user dan session test agar hasil pengujian dapat
-dijalankan berulang secara konsisten.
-
-Swagger juga diverifikasi oleh test API melalui endpoint UI dan OpenAPI JSON.
+Integration test menggunakan email berawalan `bun-test-` dan membersihkan
+session serta user test sebelum dan sesudah skenario. Gunakan hanya database
+khusus pengujian saat menjalankan integration test.
